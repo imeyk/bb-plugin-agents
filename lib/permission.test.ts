@@ -59,9 +59,18 @@ describe("permission mode fitted to the provider", () => {
         expect(fitPermissionMode(id, wanted, MODES[id] ?? null)).toEqual({ mode: "accept-edits" });
   });
 
-  test("never falls back to full", () => {
+  test("never falls back to full for arbitrary providers", () => {
     const r = fitPermissionMode("only-full", "auto", ["full"]);
     expect("error" in r && r.error).toContain("only-full");
+  });
+
+  test("bb-harness runs in full when it only supports full, and uses safer modes if added later", () => {
+    expect(fitPermissionMode("bb-harness", "auto", ["full"])).toEqual({ mode: "full" });
+    expect(fitPermissionMode("bb-harness", "accept-edits", ["full"])).toEqual({ mode: "full" });
+    expect(fitPermissionMode("bb-harness", "auto", null)).toEqual({ mode: "full" });
+    expect(fitPermissionMode("bb-harness", "auto", ["accept-edits", "auto", "full"])).toEqual({
+      mode: "auto",
+    });
   });
 
   test("unknown modes keep the setting", () => {
@@ -109,6 +118,42 @@ describe("coding providers: judging is not coding", () => {
       where: edit,
     });
     expect("error" in other && other.error).toContain("Coding work runs only on");
+  });
+
+  test("bb-harness is allowed for code and edit work", async () => {
+    const harnessProviders = {
+      list: async () => [
+        { id: "bb-harness", available: true, capabilities: { permissionModes: ["full"] } },
+      ],
+      models: async () => ({
+        models: [
+          {
+            id: "account-pool-codex/gpt-6.2-astra",
+            model: "account-pool-codex/gpt-6.2-astra",
+            displayName: "GPT-6.2 Astra",
+            isDefault: true,
+          },
+        ],
+      }),
+    };
+    const r = {
+      sdk: { providers: harnessProviders },
+      primaryHostId: "host_1",
+    } as unknown as Runtime;
+    expect(
+      await resolveModel(r, {
+        kind: "code",
+        provider: "bb-harness",
+        where: { mode: "scratch" },
+      }),
+    ).toMatchObject({ provider: "bb-harness", model: "account-pool-codex/gpt-6.2-astra" });
+    expect(
+      await resolveModel(r, {
+        kind: "other",
+        provider: "bb-harness",
+        where: edit,
+      }),
+    ).toMatchObject({ provider: "bb-harness", model: "account-pool-codex/gpt-6.2-astra" });
   });
 
   test("AGT-527: antigravity-plus is allowed for code and edit work", async () => {

@@ -173,7 +173,7 @@ import {
 } from "./workBrief.ts";
 import { defaultReasoning, type ModelSource, preferredProvider } from "./workerModel.ts";
 
-const CODE_PROVIDERS = ["codex", "claude-code", "antigravity-plus"];
+const CODE_PROVIDERS = ["codex", "claude-code", "antigravity-plus", "bb-harness"];
 
 /**
  * Work held to the coding providers: code, and anything in a project worktree

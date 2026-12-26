@@ -36,23 +36,33 @@ export function pluginTeamLine(
 
 export type PermissionMode = "accept-edits" | "auto" | "full";
 
-/** Modes the plugin may fall back to, least privileged first. "full" never. */
+/** Modes the plugin may fall back to, least privileged first. "full" never (except explicit full-only providers). */
 const FALLBACK: readonly PermissionMode[] = ["accept-edits", "auto"];
 
-/** "full" is never used, even if a setting asks for it: it falls to accept-edits. */
+/** Server-placed providers that only support "full" permission mode and are explicitly allowed. */
+const FULL_ONLY_ALLOWED = new Set(["bb-harness"]);
+
+/** "full" is never used for providers with safer modes, even if a setting asks for it: it falls to accept-edits. */
 function safeMode(wanted: PermissionMode): Exclude<PermissionMode, "full"> {
   return wanted === "full" ? "accept-edits" : wanted;
 }
 
 /**
  * The setting's mode when the provider supports it (or its modes are unknown);
- * otherwise the least privileged supported mode short of "full".
+ * otherwise the least privileged supported mode short of "full", except for
+ * explicitly allowed full-only providers (bb-harness).
  */
 export function fitPermissionMode(
   providerId: string,
   wanted: PermissionMode,
   supported: readonly string[] | null,
 ): { mode: PermissionMode } | { error: string } {
+  if (
+    FULL_ONLY_ALLOWED.has(providerId) &&
+    (!supported?.length || (supported.includes("full") && !supported.some((m) => m !== "full")))
+  ) {
+    return { mode: "full" };
+  }
   const safe = safeMode(wanted);
   if (!supported?.length || supported.includes(safe)) return { mode: safe };
   const mode = FALLBACK.find((m) => supported.includes(m));
@@ -159,7 +169,7 @@ export async function spawnModeFor(
   let session = sessionModeOption(wanted, await modelSessionOptions(rt, providerId, model));
   // The provider fell short of the wanted mode and the cached catalog showed no
   // own mode: read the catalog once more, uncached, before starting in "default".
-  if (!session && fit.mode !== safeMode(wanted))
+  if (!session && fit.mode !== "full" && fit.mode !== safeMode(wanted))
     session = sessionModeOption(wanted, await modelSessionOptions(rt, providerId, model, false));
   return session
     ? { permissionMode: fit.mode, sessionOptions: session }

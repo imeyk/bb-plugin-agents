@@ -2108,6 +2108,7 @@ export class Runtime {
    * AGT-513: so does Antigravity+, which takes "auto" as BB's permission mode.
    */
   deskMode(provider: string): PermissionMode {
+    if (provider === "bb-harness") return "full";
     return provider.startsWith("acp-") || provider === "antigravity-plus"
       ? "auto"
       : this.settings.frontDeskPermissionMode;
